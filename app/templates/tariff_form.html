@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Тариф: ' ~ tariff.name if tariff else 'Новый тариф' }}{% endblock %}
+{% block heading %}{{ 'Тариф «' ~ tariff.name ~ '»' if tariff else 'Новый тариф' }}{% endblock %}
+{% block subtitle %}Стоимость складывается из стартового взноса, платы за кВт·ч и за минуту{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/{{ cabinet }}/tariffs">К списку тарифов</a>
+{% endblock %}
+
+{% block content %}
+<div class="split">
+  <form method="post" action="/{{ cabinet }}/tariffs{{ '/' ~ tariff.id if tariff else '' }}" class="card stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+
+    <div class="grid grid-2">
+      <label>Название тарифа *<input type="text" name="name" required value="{{ tariff.name if tariff else '' }}" placeholder="Ночной тариф"></label>
+      <label>Валюта
+        <select name="currency">
+          {% for c in currencies %}<option value="{{ c }}" {% if tariff and tariff.currency == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+
+    <h3>Стоимость</h3>
+    <div class="grid grid-2">
+      <label>Стартовый взнос, ₽<input type="text" name="start_fee" value="{{ tariff.start_fee if tariff else '0' }}"></label>
+      <label>Плата за объём, ₽/кВт·ч<input type="text" name="price_per_kwh" value="{{ tariff.price_per_kwh if tariff else '0' }}"></label>
+    </div>
+    <div class="grid grid-2">
+      <label>Плата за продолжительность, ₽/мин<input type="text" name="price_per_minute" value="{{ tariff.price_per_minute if tariff else '0' }}"></label>
+      <label>Штрафная плата, ₽<input type="text" name="penalty_fee" value="{{ tariff.penalty_fee if tariff else '0' }}"></label>
+    </div>
+
+    <h3>Скидки</h3>
+    <div class="grid grid-3">
+      <label>Скидка за время суток, %<input type="text" name="discount_night_percent" value="{{ tariff.discount_night_percent if tariff else '0' }}"></label>
+      <label>С<input type="time" name="discount_night_from" value="{{ tariff.discount_night_from.strftime('%H:%M') if tariff and tariff.discount_night_from else '23:00' }}"></label>
+      <label>По<input type="time" name="discount_night_to" value="{{ tariff.discount_night_to.strftime('%H:%M') if tariff and tariff.discount_night_to else '07:00' }}"></label>
+    </div>
+    <div class="grid grid-2">
+      <label>Скидка за частоту сессий, %<input type="text" name="discount_frequent_percent" value="{{ tariff.discount_frequent_percent if tariff else '0' }}"></label>
+      <label>Начиная с сессии №<input type="number" name="discount_frequent_after" value="{{ tariff.discount_frequent_after if tariff else '0' }}" min="0"></label>
+    </div>
+
+    <h3>Срок действия</h3>
+    <div class="grid grid-2">
+      <label>Действует с
+        <input type="datetime-local" name="valid_from"
+               value="{{ tariff.valid_from.strftime('%Y-%m-%dT%H:%M') if tariff and tariff.valid_from else '' }}">
+      </label>
+      <label>Действует по
+        <input type="datetime-local" name="valid_to"
+               value="{{ tariff.valid_to.strftime('%Y-%m-%dT%H:%M') if tariff and tariff.valid_to else '' }}">
+      </label>
+    </div>
+    <label class="check">
+      <input type="checkbox" name="is_active" value="1" {% if not tariff or tariff.is_active %}checked{% endif %}>
+      тариф активен и доступен для назначения
+    </label>
+
+    <div class="row">
+      <button class="btn btn-primary" type="submit">{{ 'Сохранить' if tariff else 'Создать тариф' }}</button>
+      <a class="btn" href="/{{ cabinet }}/tariffs">Отмена</a>
+    </div>
+  </form>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Пояснение к полям</h2></div>
+      <dl class="dl">
+        <dt>Стартовый взнос</dt><dd>плата за доступ к станции, списывается один раз за сессию</dd>
+        <dt>Плата за объём</dt><dd>цена за 1 кВт·ч потреблённой электроэнергии</dd>
+        <dt>Плата за продолжительность</dt><dd>цена за минуту подключения</dd>
+        <dt>Штрафная плата</dt><dd>применяется, если автомобиль занимает коннектор после окончания зарядки</dd>
+        <dt>Скидка за время суток</dt><dd>процент снижения стоимости в ночном интервале</dd>
+        <dt>Скидка за частоту</dt><dd>процент снижения стоимости начиная с N-й сессии клиента</dd>
+      </dl>
+    </div>
+
+    {% if connectors %}
+    <div class="card">
+      <div class="card-head"><h2>Назначен на коннекторы</h2></div>
+      <table class="tbl compact">
+        <tbody>
+        {% for c in connectors %}
+          <tr>
+            <td>{{ c.station_name }}</td>
+            <td>№{{ c.connector_number }}</td>
+            <td class="muted small">{{ c.connector_type }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if tariff %}
+    <div class="card">
+      <div class="card-head"><h2>Удаление</h2></div>
+      <p class="small muted">Удалить можно только тариф, не назначенный ни одному коннектору. Иначе деактивируйте его.</p>
+      <form method="post" action="/{{ cabinet }}/tariffs/{{ tariff.id }}/delete"
+            onsubmit="return confirm('Удалить тариф?')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-danger btn-block" type="submit">Удалить тариф</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

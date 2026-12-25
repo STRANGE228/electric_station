@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ station.name }}{% endblock %}
+{% block heading %}{{ station.name }}{% endblock %}
+{% block subtitle %}{{ station.address or 'адрес не указан' }} · OCPP <span class="mono">{{ station.ocpp_identity }}</span>{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/partner/stations">К списку станций</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Статус', station.status, 'режим: ' ~ station.operation_mode, 'ok' if station.status == 'ONLINE' else 'danger') }}
+  {{ m.kpi('Коннекторы', station.connectors_count, 'зарядка: ' ~ station.charging_count) }}
+  {{ m.kpi('Сессий сейчас', station.active_sessions, 'аварий: ' ~ station.alarms_count, 'danger' if station.alarms_count else 'info') }}
+  {{ m.kpi('Выручка 30 дней', station.revenue_30d|money, station.energy_30d|num(1) ~ ' кВт·ч') }}
+</div>
+
+{% if alarms %}
+<div class="alert alert-error">
+  {% for a in alarms %}<div>{{ a.detail }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Коннекторы и тарифы</h2></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>№</th><th>Тип</th><th class="num">кВт</th><th>Статус</th><th>Тариф</th></tr></thead>
+        <tbody>
+        {% for c in connectors %}
+          <tr>
+            <td><b>{{ c.connector_number }}</b></td>
+            <td><span class="tag">{{ c.connector_type }}</span></td>
+            <td class="num">{{ c.power_kw|num(0) }}</td>
+            <td>{{ m.status_badge(c.status) }}</td>
+            <td>
+              <form method="post" action="/partner/stations/{{ station.id }}/connectors/{{ c.id }}/tariff" class="row">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <select name="tariff_id">
+                  {% for t in tariffs %}
+                    <option value="{{ t.id }}" {% if c.tariff_id == t.id %}selected{% endif %}>
+                      {{ t.name }} ({{ t.price_per_kwh|num(2) }} ₽/кВт·ч)
+                    </option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-sm" type="submit">Назначить</button>
+              </form>
+              <div class="small muted">{% if c.tariff_name %}действует: {{ c.tariff_name }}{% else %}тариф не назначен{% endif %}</div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="muted">Коннекторов нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not tariffs %}
+      <div class="alert alert-warn" style="margin-top:12px">У вас нет активных тарифов — создайте тариф в разделе «Тарифы».</div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Информация</h2></div>
+      <dl class="dl">
+        <dt>Адрес</dt><dd>{{ station.address or '—' }}</dd>
+        <dt>Координаты</dt><dd>{{ station.latitude or '—' }}, {{ station.longitude or '—' }}</dd>
+        <dt>Режим работы</dt><dd>{{ station.operation_mode }}</dd>
+        <dt>Способы оплаты</dt><dd>{% for pm in station.payment_methods %}<span class="tag">{{ pm }}</span> {% endfor %}</dd>
+        <dt>Последний heartbeat</dt><dd>{{ station.last_heartbeat_at|dt if station.last_heartbeat_at else 'нет данных' }}</dd>
+      </dl>
+      <div class="hr"></div>
+      <div class="small muted">Справочные данные станции изменяет администратор платформы.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Последние сессии</h2></div>
+      <table class="tbl compact">
+        <tbody>
+        {% for s in sessions %}
+          <tr>
+            <td class="small nowrap">{{ s.start_time|dt }}</td>
+            <td class="small">{{ s.user_email }}</td>
+            <td class="num">{{ s.total_cost|money }}</td>
+          </tr>
+        {% else %}
+          <tr><td class="muted">Сессий нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

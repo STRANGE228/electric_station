@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ partner.full_name or partner.email }}{% endblock %}
+{% block heading %}{{ partner.full_name or partner.email }}{% endblock %}
+{% block subtitle %}{{ partner.email }} · на платформе с {{ partner.created_at|date }}{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/admin/stations?partner={{ partner.id }}">Станции партнёра</a>
+<a class="btn" href="/admin/partners">К списку</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Станции', stations|length, 'в том числе с авариями: ' ~ (stations | selectattr('alarms_count') | list | length), '') }}
+  {{ m.kpi('Сотрудники', employees|length, 'доступ в ЛК партнёра') }}
+  {{ m.kpi('Баланс', partner.balance|money if partner.balance is not none else '—', 'кошелёк партнёра') }}
+  {{ m.kpi('Статус', partner.status, 'договор: ' ~ (contracts[0].status if contracts else 'нет'), 'ok' if partner.status == 'ACTIVE' else 'danger') }}
+</div>
+
+<div class="grid grid-2-1">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Учётные данные и статус</h2></div>
+      <form method="post" action="/admin/partners/{{ partner.id }}/update" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="grid grid-2">
+          <label>Название<input type="text" name="full_name" value="{{ partner.full_name or '' }}"></label>
+          <label>E-mail<input type="email" name="email" value="{{ partner.email }}" required></label>
+        </div>
+        <div class="grid grid-3">
+          <label>Телефон<input type="text" name="phone" value="{{ partner.phone or '' }}"></label>
+          <label>Регион<input type="text" name="region" value="{{ partner.region or '' }}"></label>
+          <label>Статус
+            <select name="status">
+              {% for s in ['ACTIVE','INACTIVE','BLOCKED'] %}
+                <option value="{{ s }}" {% if partner.status == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <label>Новый пароль (оставьте пустым, чтобы не менять)
+          <input type="password" name="new_password" minlength="8">
+        </label>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Договоры</h2></div>
+      <div class="table-wrap">
+        <table class="tbl compact">
+          <thead><tr><th>Номер</th><th>Подписан</th><th>Действует до</th><th>Статус</th><th>Скан</th><th></th></tr></thead>
+          <tbody>
+          {% for c in contracts %}
+            <tr>
+              <td>{{ c.number }}</td>
+              <td>{{ c.signed_at|date }}</td>
+              <td>{{ c.valid_to|date }}</td>
+              <td>
+                <form method="post" action="/admin/partners/{{ partner.id }}/contracts/{{ c.id }}/status">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <select name="status" onchange="this.form.submit()">
+                    {% for s in contract_statuses %}
+                      <option value="{{ s }}" {% if c.status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                  </select>
+                </form>
+              </td>
+              <td class="small mono">{{ c.file_ref or '—' }}</td>
+              <td class="small muted">{{ c.comment or '' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">Договоров нет</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="hr"></div>
+      <form method="post" action="/admin/partners/{{ partner.id }}/contracts" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="grow">Номер<input type="text" name="number" required placeholder="Д-2026/002"></label>
+        <label>Подписан<input type="date" name="signed_at"></label>
+        <label>До<input type="date" name="valid_to"></label>
+        <label>Скан<input type="text" name="file_ref" placeholder="contracts/..."></label>
+        <button class="btn" type="submit">Добавить</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Сотрудники и права доступа</h2></div>
+      <div class="table-wrap">
+        <table class="tbl compact">
+          <thead><tr><th>Сотрудник</th><th>Статус</th><th>Права на разделы ЛК</th></tr></thead>
+          <tbody>
+          {% for e in employees %}
+            <tr>
+              <td>{{ e.full_name or '—' }}<div class="small muted">{{ e.email }}</div></td>
+              <td>{{ m.status_badge(e.status) }}</td>
+              <td>
+                <form method="post" action="/admin/partners/{{ partner.id }}/employees/{{ e.id }}/permissions">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <div class="pill-row">
+                    {% for key, title in permission_keys %}
+                      <label class="check small">
+                        <input type="checkbox" name="{{ key }}" value="1"
+                               {% if perm(e.permissions, key) %}checked{% endif %}> {{ title }}
+                      </label>
+                    {% endfor %}
+                  </div>
+                  <button class="btn btn-sm" type="submit" style="margin-top:6px">Сохранить права</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="muted">Сотрудников нет — партнёр пока работает один</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Выручка партнёра, 30 дней</h2></div>
+      {% if revenue_chart %}{{ revenue_chart }}{% else %}<div class="chart-empty">Нет оплаченных сессий</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Станции</h2></div>
+      <table class="tbl compact">
+        <tbody>
+        {% for s in stations %}
+          <tr>
+            <td><a href="/admin/stations/{{ s.id }}">{{ s.name }}</a>
+              <div class="small muted">{{ s.connectors_count }} коннекторов</div></td>
+            <td>{{ m.status_badge(s.status) }}</td>
+            <td class="num small">{{ s.revenue_30d|money }}</td>
+          </tr>
+        {% else %}
+          <tr><td class="muted">Станций нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Последние сессии</h2></div>
+      <table class="tbl compact">
+        <thead><tr><th>Дата</th><th>Клиент</th><th class="num">Сумма</th></tr></thead>
+        <tbody>
+        {% for s in sessions %}
+          <tr>
+            <td class="small nowrap">{{ s.start_time|dt }}</td>
+            <td class="small">{{ s.email }}</td>
+            <td class="num">{{ s.total_cost|money }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="muted">Сессий нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

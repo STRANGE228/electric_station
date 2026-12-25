@@ -1,0 +1,51 @@
+# PostgreSQL для платформы управления зарядными станциями
+#
+# Запуск:   docker compose up -d
+# Логи:     docker compose logs -f db
+# Псикл:    docker compose exec db psql -U postgres -d ev_charging
+# Остановка с удалением данных: docker compose down -v
+#
+# При ПЕРВОМ запуске (пустой volume) скрипты из ./sql применяются
+# автоматически в порядке имён: типы и таблицы -> индексы и триггеры ->
+# представления -> демо-данные -> права доступа.
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ev_charging_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ev_charging
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # Единый часовой пояс с приложением, иначе timestamptz-отчёты «плывут».
+      TZ: Europe/Moscow
+      PGTZ: Europe/Moscow
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Явный список: 00 и 05/06 в контейнере выполняться не должны.
+      - ./sql/01_types_tables.sql:/docker-entrypoint-initdb.d/01_types_tables.sql:ro
+      - ./sql/02_indexes_triggers.sql:/docker-entrypoint-initdb.d/02_indexes_triggers.sql:ro
+      - ./sql/03_views.sql:/docker-entrypoint-initdb.d/03_views.sql:ro
+      - ./sql/07_grants.sql:/docker-entrypoint-initdb.d/07_grants.sql:ro
+      - ./sql/04_seed.sql:/docker-entrypoint-initdb.d/08_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ev_charging"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    command:
+      - postgres
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - timezone=Europe/Moscow
+
+volumes:
+  pgdata:

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Новая станция{% endblock %}
+{% block heading %}Подключение новой зарядной станции{% endblock %}
+{% block subtitle %}Станция появится в списке сразу после сохранения{% endblock %}
+
+{% block content %}
+<form method="post" action="/admin/stations" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid grid-2">
+    <label>Название станции *<input type="text" name="name" required placeholder="ЗС «Северная»"></label>
+    <label>OCPP identity (charge_point_id) *<input type="text" name="ocpp_identity" required placeholder="CP-004"></label>
+  </div>
+  <label>Адрес<input type="text" name="address" placeholder="г. Москва, ул. Ленина, 1"></label>
+  <div class="grid grid-3">
+    <label>Широта<input type="text" name="latitude" placeholder="55.755800"></label>
+    <label>Долгота<input type="text" name="longitude" placeholder="37.617300"></label>
+    <label>Партнёр
+      <select name="partner_id">
+        <option value="">Платформа (без партнёра)</option>
+        {% for p in partners %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="grid grid-3">
+    <label>Статус
+      <select name="status">
+        {% for s in statuses %}<option value="{{ s }}" {% if s == 'OFFLINE' %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Режим работы
+      <select name="operation_mode">
+        {% for mode in modes %}<option value="{{ mode }}">{{ mode }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Коннекторов при подключении<input type="number" name="connectors" value="1" min="1" max="20"></label>
+  </div>
+  <div class="grid grid-3">
+    <label>Тип коннектора
+      <select name="connector_type">
+        {% for t in connector_types %}<option value="{{ t }}" {% if t == 'TYPE2' %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Мощность, кВт<input type="text" name="power_kw" value="22"></label>
+    <div class="stack">
+      <span class="small muted">Способы оплаты</span>
+      <div class="pill-row">
+        {% for pm in payment_methods %}
+          <label class="check"><input type="checkbox" name="payment_methods" value="{{ pm }}" {% if pm == 'CARD' %}checked{% endif %}> {{ pm }}</label>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn btn-primary" type="submit">Подключить станцию</button>
+    <a class="btn" href="/admin/stations">Отмена</a>
+  </div>
+</form>
+{% endblock %}

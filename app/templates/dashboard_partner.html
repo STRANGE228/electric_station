@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Дашборд партнёра{% endblock %}
+{% block heading %}Дашборд партнёра{% endblock %}
+{% block subtitle %}{{ user.partner_name or user.display_name }} · {{ now|dt('%d.%m.%Y %H:%M') }}{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Станции', kpi.stations_total, 'онлайн: ' ~ kpi.stations_online, 'ok' if kpi.stations_online else 'warn') }}
+  {{ m.kpi('Аварии', kpi.alarms, 'требуют реакции', 'danger' if kpi.alarms else 'ok') }}
+  {{ m.kpi('Активные сессии', kpi.active_sessions, 'всего завершено: ' ~ kpi.sessions_total, 'info') }}
+  {{ m.kpi('Выручка 30 дней', kpi.revenue_30d|money, kpi.energy_30d|num(0) ~ ' кВт·ч', '') }}
+</div>
+
+<div class="grid grid-4">
+  {{ m.kpi('Клиенты', kpi.clients_count, 'заряжались на ваших станциях') }}
+  {{ m.kpi('Тарифы', kpi.tariffs_count, 'создано вами') }}
+  {{ m.kpi('Сотрудники', kpi.employees_count, 'с доступом в ЛК') }}
+  {{ m.kpi('Средний чек', (kpi.revenue_30d / kpi.sessions_total)|money if kpi.sessions_total else '—', 'за сессию') }}
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head"><h2>Выручка по дням</h2></div>
+    {% if revenue_chart %}{{ revenue_chart }}{% else %}<div class="chart-empty">Нет оплаченных сессий за 14 дней</div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Выручка по станциям</h2></div>
+    {% if stations_chart %}{{ stations_chart }}{% else %}<div class="chart-empty">Нет данных</div>{% endif %}
+  </div>
+</div>
+
+{% if alarms %}
+<div class="card">
+  <div class="card-head"><h2>Аварии на ваших станциях</h2></div>
+  <table class="tbl compact">
+    <tbody>
+    {% for a in alarms %}
+      <tr>
+        <td><a href="/partner/stations/{{ a.station_id }}">{{ a.station_name }}</a></td>
+        <td>{{ a.detail }}</td>
+        <td>{% if a.severity == 'critical' %}<span class="sev-critical">критично</span>{% else %}<span class="sev-warning">предупреждение</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head"><h2>Мои станции</h2><a class="btn btn-sm" href="/partner/stations">Все станции</a></div>
+    <table class="tbl compact">
+      <thead><tr><th>Станция</th><th>Статус</th><th class="num">Коннекторы</th><th class="num">₽ / 30 дн.</th></tr></thead>
+      <tbody>
+      {% for s in stations %}
+        <tr>
+          <td><a href="/partner/stations/{{ s.id }}">{{ s.name }}</a>
+            <div class="small muted">{{ s.address or '—' }}</div></td>
+          <td>{{ m.status_badge(s.status) }}</td>
+          <td class="num">{{ s.connectors_count }}</td>
+          <td class="num">{{ s.revenue_30d|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Станций пока нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Последние сессии</h2><a class="btn btn-sm" href="/partner/sessions">Все сессии</a></div>
+    <table class="tbl compact">
+      <thead><tr><th>Дата</th><th>Станция</th><th>Клиент</th><th class="num">Сумма</th></tr></thead>
+      <tbody>
+      {% for s in sessions %}
+        <tr>
+          <td class="small nowrap">{{ s.start_time|dt }}</td>
+          <td><a href="/partner/sessions/{{ s.id }}">{{ s.station_name }}</a></td>
+          <td class="small">{{ s.email }}</td>
+          <td class="num">{{ s.total_cost|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Сессий нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

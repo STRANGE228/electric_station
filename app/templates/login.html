@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+
+{% block anonymous %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand"><span class="brand-mark">⚡</span> {{ app_name }}</div>
+    <p class="muted">Платформа управления зарядными станциями.<br>Личный кабинет администратора и партнёра.</p>
+
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="next" value="{{ next or '' }}">
+      <label>E-mail
+        <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username">
+      </label>
+      <label>Пароль
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Войти</button>
+    </form>
+
+    <div class="demo-creds">
+      <div class="muted small">Демо-доступ (пароль <code>password</code>):</div>
+      <ul class="small">
+        <li><code>admin@evcharge.local</code> — администратор</li>
+        <li><code>partner@energoset.local</code> — партнёр</li>
+        <li><code>operator@energoset.local</code> — сотрудник партнёра</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

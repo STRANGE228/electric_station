@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ client.full_name or client.email }}{% endblock %}
+{% block heading %}{{ client.full_name or client.email }}{% endblock %}
+{% block subtitle %}Клиент · {{ client.email }}{% if client.region %} · {{ client.region }}{% endif %}{% endblock %}
+
+{% block actions %}
+<a class="btn" href="{{ list_path }}">К списку клиентов</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Баланс', client.balance|money if client.balance is not none else '—', 'кошелёк ' ~ (client.currency or 'RUB')) }}
+  {{ m.kpi('Статус', client.status, 'учётная запись', 'ok' if client.status == 'ACTIVE' else 'danger') }}
+  {{ m.kpi('Сессий', sessions|length, 'последние 10') }}
+  {{ m.kpi('Авторизация', client.auth_methods|length, 'привязанных способов') }}
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Данные клиента</h2></div>
+      <form method="post" action="{{ api_path }}/update" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="grid grid-2">
+          <label>ФИО<input type="text" name="full_name" value="{{ client.full_name or '' }}"></label>
+          <label>E-mail<input type="email" name="email" value="{{ client.email }}" required></label>
+        </div>
+        <div class="grid grid-3">
+          <label>Телефон<input type="text" name="phone" value="{{ client.phone or '' }}"></label>
+          <label>Регион<input type="text" name="region" value="{{ client.region or '' }}"></label>
+          <label>Статус
+            <select name="status">
+              {% for s in ['ACTIVE','INACTIVE','BLOCKED'] %}
+                <option value="{{ s }}" {% if client.status == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <label>Сменить пароль (пусто — не менять)
+          <input type="password" name="new_password" minlength="8">
+        </label>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Способы авторизации</h2></div>
+      <table class="tbl compact">
+        <tbody>
+        {% for a in client.auth_methods %}
+          <tr>
+            <td><span class="tag">{{ a }}</span></td>
+            <td class="right">
+              <form method="post" action="{{ api_path }}/auth-methods" class="inline">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="method" value="{{ a }}">
+                <button class="btn btn-sm btn-danger" type="submit">Отвязать</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td class="muted">Способы входа не привязаны</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="hr"></div>
+      <form method="post" action="{{ api_path }}/auth-methods" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="add">
+        <label class="grow">Привязать способ
+          <select name="method">
+            {% for a in auth_methods %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn" type="submit">Привязать</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Последние сессии</h2></div>
+      <div class="table-wrap">
+        <table class="tbl compact">
+          <thead><tr><th>Дата</th><th>Станция</th><th class="num">кВт·ч</th><th class="num">Сумма</th><th>Оплата</th></tr></thead>
+          <tbody>
+          {% for s in sessions %}
+            <tr>
+              <td class="small nowrap">{{ s.start_time|dt }}</td>
+              <td class="small">{{ s.station_name }}</td>
+              <td class="num">{{ s.total_energy_kwh|num(2) }}</td>
+              <td class="num">{{ s.total_cost|money }}</td>
+              <td>{{ m.status_badge(s.payment_status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">Сессий нет</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Кошелёк</h2></div>
+      <dl class="dl">
+        <dt>Баланс</dt><dd>{{ client.balance|money if client.balance is not none else '—' }}</dd>
+        <dt>Валюта</dt><dd>{{ client.currency or 'RUB' }}</dd>
+        <dt>Создан</dt><dd>{{ client.created_at|dt }}</dd>
+        <dt>Последнее изменение</dt><dd>{{ client.updated_at|dt }}</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Операции по кошельку</h2></div>
+      <table class="tbl compact">
+        <thead><tr><th>Дата</th><th>Тип</th><th class="num">Сумма</th></tr></thead>
+        <tbody>
+        {% for t in transactions %}
+          <tr>
+            <td class="small nowrap">{{ t.created_at|dt }}</td>
+            <td><span class="tag">{{ t.type }}</span></td>
+            <td class="num">{{ t.amount|money }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="muted">Операций нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

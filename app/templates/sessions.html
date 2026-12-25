@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Сессии{% endblock %}
+{% block heading %}Зарядные сессии{% endblock %}
+{% block subtitle %}{{ sessions|length }} записей · энергия {{ total_energy|num(1) }} кВт·ч · выручка {{ total_revenue|money }}{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/{{ cabinet }}/sessions/active">Активные сессии</a>
+{% endblock %}
+
+{% block content %}
+<form class="filters" method="get" action="/{{ cabinet }}/sessions">
+  {% if cabinet == 'admin' %}
+  <label>Локация
+    <select name="station">
+      <option value="">Все станции</option>
+      {% for s in stations %}
+        <option value="{{ s.id }}" {% if filters.station == s.id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <label>Статус
+    <select name="status">
+      <option value="">Все</option>
+      {% for st in statuses %}<option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Тип коннектора
+    <select name="ctype">
+      <option value="">Все</option>
+      {% for t in connector_types %}<option value="{{ t }}" {% if filters.ctype == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Мощность от, кВт<input type="text" name="min_power" value="{{ filters.min_power or '' }}" placeholder="50"></label>
+  <label>С даты<input type="date" name="date_from" value="{{ filters.date_from or '' }}"></label>
+  <label>По дату<input type="date" name="date_to" value="{{ filters.date_to or '' }}"></label>
+  {% if cabinet == 'admin' %}
+  <label>Клиент<input type="search" name="q" value="{{ filters.q or '' }}" placeholder="e-mail или ФИО"></label>
+  {% endif %}
+  <button class="btn btn-primary" type="submit">Применить</button>
+  <a class="btn" href="/{{ cabinet }}/sessions">Сбросить</a>
+</form>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head"><h2>Энергия по дням</h2></div>
+    {% if energy_chart %}{{ energy_chart }}{% else %}<div class="chart-empty">Нет данных</div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Выручка по дням</h2></div>
+    {% if revenue_chart %}{{ revenue_chart }}{% else %}<div class="chart-empty">Нет данных</div>{% endif %}
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table class="tbl">
+    <thead>
+      <tr>
+        <th>Начало</th><th>Станция / локация</th><th>Коннектор</th><th>Клиент</th>
+        <th>Статус</th><th class="num">Длит.</th><th class="num">кВт·ч</th><th class="num">Стоимость</th>
+        <th>Оплата</th><th>Тариф</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td class="nowrap">{{ s.start_time|dt }}</td>
+        <td>
+          <a href="/{{ cabinet }}/stations/{{ s.station_id }}">{{ s.station_name }}</a>
+          <div class="small muted">{{ s.address or '—' }}</div>
+        </td>
+        <td>№{{ s.connector_number }} <span class="tag">{{ s.connector_type }}</span>
+          <div class="small muted">{{ s.power_kw|num(0) }} кВт</div>
+        </td>
+        <td>{{ s.user_name or '—' }}<div class="small muted">{{ s.user_email }}</div></td>
+        <td>{{ m.status_badge(s.status) }}</td>
+        <td class="num">{{ s.minutes|num(0) }} мин</td>
+        <td class="num">{{ s.total_energy_kwh|num(2) }}</td>
+        <td class="num">{{ s.total_cost|money }}</td>
+        <td>{{ m.status_badge(s.payment_status) }}</td>
+        <td class="small">{{ s.tariff_name or '—' }}</td>
+        <td class="right"><a class="btn btn-sm" href="/{{ cabinet }}/sessions/{{ s.id }}">Детали</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="11" class="muted">Сессий по выбранным фильтрам нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

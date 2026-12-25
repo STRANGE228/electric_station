@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Дашборд{% endblock %}
+{% block heading %}Дашборд{% endblock %}
+{% block subtitle %}Сводка по платформе на {{ now|dt('%d.%m.%Y %H:%M') }}{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Станции онлайн', kpi.stations_online ~ ' / ' ~ kpi.stations_total, 'подключено к платформе', 'ok') }}
+  {{ m.kpi('Аварии', kpi.alarms, 'требуют внимания', 'danger' if kpi.alarms else 'ok') }}
+  {{ m.kpi('Активные сессии', kpi.active_sessions, 'зарядка идёт сейчас', 'info') }}
+  {{ m.kpi('Выручка, 30 дней', kpi.revenue_30d|money, kpi.energy_30d|num(0) ~ ' кВт·ч', '') }}
+</div>
+
+<div class="grid grid-4">
+  {{ m.kpi('Клиенты', kpi.clients, 'активные учётные записи') }}
+  {{ m.kpi('Партнёры', kpi.partners, 'всего в системе') }}
+  {{ m.kpi('Баланс кошельков', kpi.wallets_balance|money, 'средства клиентов') }}
+  {{ m.kpi('OCPP, 24 ч', kpi.ocpp_24h, 'сообщений обработано') }}
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>Выручка по дням</h2>
+        <div class="card-sub">оплаченные завершённые сессии, последние 14 дней</div>
+      </div>
+    </div>
+    {{ revenue_chart }}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Топ станций за 30 дней</h2></div>
+    {{ revenue_bars }}
+    <div class="hr"></div>
+    <table class="tbl compact">
+      <tbody>
+      {% for s in top_stations %}
+        <tr>
+          <td>{{ s.name }}</td>
+          <td class="num">{{ s.revenue_30d|money }}</td>
+          <td class="num small muted">{{ s.energy_30d|num(1) }} кВт·ч</td>
+        </tr>
+      {% else %}
+        <tr><td class="muted">Нет данных</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head">
+      <h2>Аварийные ситуации</h2>
+      <a class="btn btn-sm" href="/admin/stations?alarm=1">Все аварии</a>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl compact">
+        <thead><tr><th>Станция</th><th>Проблема</th><th>Важность</th><th>Когда</th></tr></thead>
+        <tbody>
+        {% for a in alarms %}
+          <tr>
+            <td><a href="/admin/stations/{{ a.station_id }}">{{ a.station_name }}</a></td>
+            <td>{{ a.detail }}</td>
+            <td>{% if a.severity == 'critical' %}<span class="sev-critical">критично</span>{% else %}<span class="sev-warning">предупреждение</span>{% endif %}</td>
+            <td class="nowrap muted small">{{ a.detected_at|dt if a.detected_at else '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">Аварий нет — все станции в норме</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Активные сессии</h2>
+      <a class="btn btn-sm" href="/admin/sessions/active">Все сессии</a>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl compact">
+        <thead><tr><th>Станция</th><th>Клиент</th><th class="num">кВт·ч</th><th class="num">мин</th></tr></thead>
+        <tbody>
+        {% for s in active %}
+          <tr>
+            <td><a href="/admin/sessions/{{ s.id }}">{{ s.station_name }}</a><div class="small muted">№{{ s.connector_number }}</div></td>
+            <td>{{ s.user_name or s.user_email }}</td>
+            <td class="num">{{ s.last_energy_kwh|num(2) }}</td>
+            <td class="num">{{ s.elapsed_minutes|num(0) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">Активных сессий нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Последние платежи</h2>
+    <a class="btn btn-sm" href="/admin/payments">Все платежи</a>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl compact">
+      <thead><tr><th>Дата</th><th>Клиент</th><th>Способ</th><th>Статус</th><th class="num">Сумма</th></tr></thead>
+      <tbody>
+      {% for p in payments %}
+        <tr>
+          <td class="nowrap">{{ p.created_at|dt }}</td>
+          <td>{{ p.email }}</td>
+          <td>{{ p.method }}</td>
+          <td>{{ m.status_badge(p.status) }}</td>
+          <td class="num">{{ p.amount|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Платежей нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

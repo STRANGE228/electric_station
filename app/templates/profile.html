@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Профиль{% endblock %}
+{% block heading %}Профиль{% endblock %}
+{% block subtitle %}Учётная запись и смена пароля{% endblock %}
+
+{% block content %}
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>Данные учётной записи</h2></div>
+    <dl class="dl">
+      <dt>E-mail</dt><dd>{{ profile.email }}</dd>
+      <dt>ФИО</dt><dd>{{ profile.full_name or '—' }}</dd>
+      <dt>Роль</dt><dd>{{ profile.role }}</dd>
+      <dt>Статус</dt><dd>{{ m.status_badge(profile.status) }}</dd>
+      <dt>Регион</dt><dd>{{ profile.region or '—' }}</dd>
+      <dt>Партнёр</dt><dd>{{ user.partner_name or '—' }}</dd>
+      <dt>Способы входа</dt>
+      <dd>{% for a in profile.auth_methods %}<span class="tag">{{ a }}</span> {% else %}—{% endfor %}</dd>
+      <dt>Создан</dt><dd>{{ profile.created_at|dt }}</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Смена пароля</h2></div>
+    <form method="post" action="/profile/password" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Текущий пароль<input type="password" name="current_password" required></label>
+      <label>Новый пароль<input type="password" name="new_password" minlength="8" required></label>
+      <label>Повторите пароль<input type="password" name="repeat_password" required></label>
+      <button class="btn btn-primary" type="submit">Сохранить пароль</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

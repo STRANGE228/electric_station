@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body class="{% if user %}role-{{ user.role|lower }}{% endif %}">
+{% if user %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/{{ user.cabinet }}">
+      <span class="brand-mark">⚡</span>
+      <span class="brand-text">{{ app_name }}<small>{% if user.is_admin %}Администратор{% else %}Партнёр{% endif %}</small></span>
+    </a>
+
+    {% if user.is_admin %}
+      {% set nav = [
+        ('/admin', 'Дашборд', ''),
+        ('/admin/stations', 'Зарядные станции', ''),
+        ('/admin/sessions', 'Сессии', ''),
+        ('/admin/tariffs', 'Тарифы', ''),
+        ('/admin/payments', 'Платежи', ''),
+        ('/admin/reports', 'Отчёты', ''),
+        ('/admin/partners', 'Партнёры', ''),
+        ('/admin/users', 'Клиенты', '')
+      ] %}
+    {% else %}
+      {% set nav = [
+        ('/partner', 'Дашборд', 'dashboard'),
+        ('/partner/stations', 'Станции', 'stations'),
+        ('/partner/sessions', 'Сессии', 'sessions'),
+        ('/partner/tariffs', 'Тарифы', 'tariffs'),
+        ('/partner/payments', 'Платежи', 'payments'),
+        ('/partner/reports', 'Отчёты', 'reports'),
+        ('/partner/employees', 'Сотрудники', 'employees'),
+        ('/partner/clients', 'Клиенты', 'clients')
+      ] %}
+    {% endif %}
+
+    <nav class="nav">
+      {% for href, label, perm in nav %}
+        {% if user.is_admin or user.can(perm) %}
+          <a href="{{ href }}" class="nav-item {% if path == href or (href != '/admin' and href != '/partner' and path.startswith(href)) %}active{% endif %}">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-foot">
+      <span class="muted">{{ user.display_name }}</span>
+      <span class="muted small">{{ user.email }}</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>{% block heading %}{{ self.title() }}{% endblock %}</h1>
+        <div class="subtitle">{% block subtitle %}{% endblock %}</div>
+      </div>
+      <div class="topbar-actions">
+        {% block actions %}{% endblock %}
+        <a class="btn btn-ghost" href="/profile">Профиль</a>
+        <form method="post" action="/logout" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn btn-ghost" type="submit">Выйти</button>
+        </form>
+      </div>
+    </header>
+
+    {% if flash %}
+      <div class="alert alert-{{ flash_level }}">{{ flash }}</div>
+    {% endif %}
+
+    <div class="content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% else %}
+  {% block anonymous %}{% endblock %}
+{% endif %}
+</body>
+</html>

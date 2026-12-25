@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ station.name }}{% endblock %}
+{% block heading %}{{ station.name }}{% endblock %}
+{% block subtitle %}
+  <span class="mono">{{ station.ocpp_identity }}</span> · {{ station.address or 'адрес не указан' }}
+  · heartbeat: {{ station.last_heartbeat_at|dt if station.last_heartbeat_at else 'нет данных' }}
+{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/admin/stations/{{ station.id }}/logs">Логи OCPP</a>
+<a class="btn" href="/admin/stations/{{ station.id }}/meters">Показания</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Статус', station.status, 'режим: ' ~ station.operation_mode, 'ok' if station.status == 'ONLINE' else ('danger' if station.status == 'OFFLINE' else 'warn')) }}
+  {{ m.kpi('Коннекторы', station.connectors_count, 'зарядка: ' ~ station.charging_count) }}
+  {{ m.kpi('Аварии', station.alarms_count, 'сессий сейчас: ' ~ station.active_sessions, 'danger' if station.alarms_count else 'ok') }}
+  {{ m.kpi('Выручка 30 дней', station.revenue_30d|money, station.energy_30d|num(1) ~ ' кВт·ч') }}
+</div>
+
+{% if alarms %}
+<div class="alert alert-error">
+  {% for a in alarms %}
+    <div>{{ a.detail }} <span class="small muted">({{ a.code }})</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Коннекторы и тарифы</h2></div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>№</th><th>Тип</th><th class="num">кВт</th><th>Статус</th><th>Тариф</th><th>Действия</th></tr>
+          </thead>
+          <tbody>
+          {% for c in connectors %}
+            <tr>
+              <td><b>{{ c.connector_number }}</b></td>
+              <td><span class="tag">{{ c.connector_type }}</span></td>
+              <td class="num">{{ c.power_kw|num(0) }}</td>
+              <td>
+                <form method="post" action="/admin/stations/{{ station.id }}/connectors/{{ c.id }}/status" class="row">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <select name="status" onchange="this.form.submit()">
+                    {% for st in ['AVAILABLE','CHARGING','FAULTED','UNAVAILABLE'] %}
+                      <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                  </select>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="/admin/stations/{{ station.id }}/connectors/{{ c.id }}/tariff" class="row">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <select name="tariff_id">
+                    {% for t in tariffs %}
+                      <option value="{{ t.id }}" {% if c.tariff_id == t.id %}selected{% endif %}>
+                        {{ t.name }} ({{ t.price_per_kwh|num(2) }} ₽/кВт·ч)
+                      </option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-sm" type="submit">Назначить</button>
+                </form>
+                {% if c.tariff_name %}<div class="small muted">действует: {{ c.tariff_name }}</div>{% else %}<div class="small muted">тариф не назначен</div>{% endif %}
+              </td>
+              <td class="nowrap">
+                <form method="post" action="/admin/stations/{{ station.id }}/command" class="inline">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <input type="hidden" name="command" value="unlock">
+                  <input type="hidden" name="connector_id" value="{{ c.id }}">
+                  <button class="btn btn-sm" type="submit">Unlock</button>
+                </form>
+                <form method="post" action="/admin/stations/{{ station.id }}/command" class="inline">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <input type="hidden" name="command" value="remote-start">
+                  <input type="hidden" name="connector_id" value="{{ c.id }}">
+                  <input type="hidden" name="id_tag" value="admin">
+                  <button class="btn btn-sm" type="submit">Старт</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">Коннекторов нет — добавьте первый.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="hr"></div>
+      <form method="post" action="/admin/stations/{{ station.id }}/connectors" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="grow">Новый коннектор: номер
+          <input type="number" name="connector_number" placeholder="авто" min="1">
+        </label>
+        <label>Тип
+          <select name="connector_type">
+            {% for t in connector_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Мощность, кВт<input type="text" name="power_kw" value="22"></label>
+        <button class="btn" type="submit">Добавить</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Параметры станции</h2>
+        <span class="small muted">изменения фиксируются в журнале аудита</span>
+      </div>
+      <form method="post" action="/admin/stations/{{ station.id }}/update" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="grid grid-2">
+          <label>Название<input type="text" name="name" value="{{ station.name }}" required></label>
+          <label>OCPP identity<input type="text" name="ocpp_identity" value="{{ station.ocpp_identity }}" required></label>
+        </div>
+        <label>Адрес<input type="text" name="address" value="{{ station.address or '' }}"></label>
+        <div class="grid grid-3">
+          <label>Широта<input type="text" name="latitude" value="{{ station.latitude or '' }}"></label>
+          <label>Долгота<input type="text" name="longitude" value="{{ station.longitude or '' }}"></label>
+          <label>Статус
+            <select name="status">
+              {% for s in statuses %}<option value="{{ s }}" {% if station.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-2">
+          <label>Режим работы
+            <select name="operation_mode">
+              {% for mode in modes %}<option value="{{ mode }}" {% if station.operation_mode == mode %}selected{% endif %}>{{ mode }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Партнёр
+            <select name="partner_id">
+              <option value="">Платформа</option>
+              {% for p in partners %}
+                <option value="{{ p.id }}" {% if station.partner_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="stack">
+          <span class="small muted">Способы оплаты</span>
+          <div class="pill-row">
+            {% for pm in payment_methods %}
+              <label class="check">
+                <input type="checkbox" name="payment_methods" value="{{ pm }}"
+                       {% if pm in (station.payment_methods or []) %}checked{% endif %}> {{ pm }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" type="submit">Сохранить</button>
+          <button class="btn btn-danger" type="submit" formaction="/admin/stations/{{ station.id }}/delete"
+                  onclick="return confirm('Удалить станцию и все её коннекторы, сессии и логи?')">Удалить станцию</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Последние сессии</h2></div>
+      <div class="table-wrap">
+        <table class="tbl compact">
+          <thead><tr><th>Начало</th><th>Клиент</th><th>Коннектор</th><th>Статус</th><th class="num">кВт·ч</th><th class="num">Стоимость</th></tr></thead>
+          <tbody>
+          {% for s in sessions %}
+            <tr>
+              <td class="nowrap">{{ s.start_time|dt }}</td>
+              <td>{{ s.user_name or s.user_email }}</td>
+              <td>№{{ s.connector_number }}</td>
+              <td>{{ m.status_badge(s.status) }}</td>
+              <td class="num">{{ s.total_energy_kwh|num(2) }}</td>
+              <td class="num">{{ s.total_cost|money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">Сессий ещё не было</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Команды OCPP</h2></div>
+      <form method="post" action="/admin/stations/{{ station.id }}/command" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Команда
+          <select name="command">
+            <option value="reset">Reset (перезагрузка)</option>
+            <option value="update-firmware">UpdateFirmware (обновление прошивки)</option>
+            <option value="remote-start">RemoteStartTransaction</option>
+            <option value="remote-stop">RemoteStopTransaction</option>
+            <option value="unlock">UnlockConnector</option>
+            <option value="meter-request">TriggerMessage: MeterValues</option>
+          </select>
+        </label>
+        <label>Коннектор (если нужно)
+          <select name="connector_id">
+            <option value="">— вся станция —</option>
+            {% for c in connectors %}
+              <option value="{{ c.id }}">№{{ c.connector_number }} ({{ c.connector_type }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="grid grid-2">
+          <label>URL прошивки<input type="text" name="location" placeholder="https://..."></label>
+          <label>idTag<input type="text" name="id_tag" placeholder="admin"></label>
+        </div>
+        <button class="btn btn-primary" type="submit">Отправить команду</button>
+        <div class="small muted">Команда записывается в журнал OCPP станции как исходящий CALL.</div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Последние показания</h2></div>
+      <table class="tbl compact">
+        <thead><tr><th>№</th><th class="num">кВт·ч</th><th class="num">кВт</th><th>Время</th></tr></thead>
+        <tbody>
+        {% for mv in meters %}
+          <tr>
+            <td>{{ mv.connector_number }}</td>
+            <td class="num">{{ mv.energy_kwh|num(2) }}</td>
+            <td class="num">{{ mv.power_kw|num(1) }}</td>
+            <td class="small muted">{{ mv.ts|dt }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">Показаний нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="hr"></div>
+      <a class="btn btn-sm btn-block" href="/admin/stations/{{ station.id }}/meters">Все показания</a>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Журнал OCPP</h2></div>
+      <table class="tbl compact">
+        <thead><tr><th>Время</th><th>Напр.</th><th>Действие</th></tr></thead>
+        <tbody>
+        {% for msg in messages %}
+          <tr>
+            <td class="small nowrap">{{ msg.created_at|dt('%d.%m %H:%M:%S') }}</td>
+            <td class="{{ 'ocpp-in' if msg.direction == 'IN' else 'ocpp-out' }}">{{ msg.direction }}</td>
+            <td class="small">{{ msg.action or msg.message_type }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="muted">Сообщений нет</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="hr"></div>
+      <a class="btn btn-sm btn-block" href="/admin/stations/{{ station.id }}/logs">Открыть журнал</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

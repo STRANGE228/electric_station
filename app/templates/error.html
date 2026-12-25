@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title or 'Ошибка' }}{% endblock %}
+
+{% block anonymous %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand"><span class="brand-mark">⚠</span> {{ title or 'Ошибка' }}</div>
+    <p class="muted">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ '/' if logged_in else '/login' }}">На главную</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>{{ title or 'Ошибка' }}</h2>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-primary" href="/{{ user.cabinet }}">В кабинет</a>
+</div>
+{% endblock %}

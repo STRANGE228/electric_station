@@ -1,0 +1,24 @@
+{% macro status_badge(value) -%}
+{%- set v = (value or '')|string -%}
+{%- set colors = {
+  'ONLINE': 'ok', 'AVAILABLE': 'ok', 'ACTIVE': 'ok', 'PAID': 'ok', 'SUCCESS': 'ok', 'SENT': 'ok', 'COMPLETED': 'ok',
+  'CHARGING': 'info', 'PENDING': 'warn', 'RESERVED': 'info', 'USED': 'muted', 'EXPIRED': 'muted', 'CLOSED': 'muted',
+  'OFFLINE': 'danger', 'FAULTED': 'danger', 'FAILED': 'danger', 'BLOCKED': 'danger', 'TERMINATED': 'danger',
+  'UNAVAILABLE': 'warn', 'MAINTENANCE': 'warn', 'CANCELLED': 'muted', 'INACTIVE': 'muted', 'REFUNDED': 'info',
+  'DRAFT': 'muted'
+} -%}
+<span class="badge badge-{{ colors.get(v, 'muted') }}">{{ v }}</span>
+{%- endmacro %}
+
+{% macro money(value) -%}{{ value|money }}{%- endmacro %}
+{% macro kpi(label, value, hint=None, accent='') -%}
+<div class="kpi {{ accent }}">
+  <div class="kpi-label">{{ label }}</div>
+  <div class="kpi-value">{{ value }}</div>
+  {% if hint %}<div class="kpi-hint">{{ hint }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(text='Нет данных') -%}
+<div class="empty">{{ text }}</div>
+{%- endmacro %}

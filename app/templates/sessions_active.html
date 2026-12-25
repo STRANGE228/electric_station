@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Активные сессии{% endblock %}
+{% block heading %}Активные сессии{% endblock %}
+{% block subtitle %}{{ sessions|length }} сессий идут прямо сейчас{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/{{ cabinet }}/sessions">Все сессии</a>
+{% endblock %}
+
+{% block content %}
+<div class="table-wrap">
+  <table class="tbl">
+    <thead>
+      <tr><th>Станция</th><th>Коннектор</th><th>Клиент</th><th>Начало</th><th class="num">Длит.</th>
+          <th class="num">кВт·ч</th><th class="num">кВт</th><th class="num">°C</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td><a href="/{{ cabinet }}/stations/{{ s.station_id }}">{{ s.station_name }}</a>
+          <div class="small muted">{{ s.address or '—' }}</div></td>
+        <td>№{{ s.connector_number }}</td>
+        <td>{{ s.user_name or s.user_email }}</td>
+        <td class="nowrap">{{ s.start_time|dt }}</td>
+        <td class="num">{{ s.elapsed_minutes|num(0) }} мин</td>
+        <td class="num">{{ s.last_energy_kwh|num(2) }}</td>
+        <td class="num">{{ s.last_power_kw|num(1) }}</td>
+        <td class="num">{{ s.last_temperature|num(1) }}</td>
+        <td class="right"><a class="btn btn-sm" href="/{{ cabinet }}/sessions/{{ s.id }}">Детали</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">Активных сессий нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

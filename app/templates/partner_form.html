@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Новый партнёр{% endblock %}
+{% block heading %}Добавление партнёра{% endblock %}
+{% block subtitle %}Партнёр получает доступ в свой личный кабинет{% endblock %}
+
+{% block content %}
+<form method="post" action="/admin/partners" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid grid-2">
+    <label>Название организации *<input type="text" name="full_name" required placeholder="ООО «ЭнергоСеть»"></label>
+    <label>E-mail (логин) *<input type="email" name="email" required></label>
+  </div>
+  <div class="grid grid-3">
+    <label>Телефон<input type="text" name="phone" placeholder="+7..."></label>
+    <label>Регион<input type="text" name="region" placeholder="Москва"></label>
+    <label>Пароль *<input type="password" name="password" minlength="8" required></label>
+  </div>
+
+  <h3>Договор</h3>
+  <div class="grid grid-3">
+    <label>Номер договора<input type="text" name="contract_number" placeholder="Д-2026/001"></label>
+    <label>Дата подписания<input type="date" name="contract_signed_at"></label>
+    <label>Действует до<input type="date" name="contract_valid_to"></label>
+  </div>
+  <div class="grid grid-2">
+    <label>Статус договора
+      <select name="contract_status">
+        {% for s in contract_statuses %}<option value="{{ s }}" {% if s == 'ACTIVE' %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ссылка на скан<input type="text" name="contract_file_ref" placeholder="contracts/partner-2026.pdf"></label>
+  </div>
+
+  <div class="row">
+    <button class="btn btn-primary" type="submit">Создать партнёра</button>
+    <a class="btn" href="/admin/partners">Отмена</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Отчёты{% endblock %}
+{% block heading %}Отчёты{% endblock %}
+{% block subtitle %}{{ kind_title }} · {{ date_from }} — {{ date_to }}{% endblock %}
+
+{% block actions %}
+<a class="btn btn-primary" href="/exports/report.xlsx?kind={{ kind }}&date_from={{ date_from }}&date_to={{ date_to }}">
+  Выгрузить XLSX
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+  {% for key, title in kinds.items() %}
+    <a class="tab {% if kind == key %}active{% endif %}"
+       href="/{{ cabinet }}/reports?kind={{ key }}&date_from={{ date_from }}&date_to={{ date_to }}">{{ title }}</a>
+  {% endfor %}
+</div>
+
+<form class="filters" method="get" action="/{{ cabinet }}/reports">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <label>С даты<input type="date" name="date_from" value="{{ date_from }}"></label>
+  <label>По дату<input type="date" name="date_to" value="{{ date_to }}"></label>
+  <button class="btn btn-primary" type="submit">Построить</button>
+</form>
+
+<div class="grid grid-3">
+  {{ m.kpi('Потребление', total_energy|num(1) ~ ' кВт·ч', 'за период', 'info') }}
+  {{ m.kpi('Прибыль', total_revenue|money, 'оплаченные сессии', 'ok') }}
+  {{ m.kpi('Сессий', total_sessions, 'учтено в отчёте') }}
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head"><h2>Динамика по дням</h2></div>
+    {% if chart %}{{ chart }}{% else %}<div class="chart-empty">Нет данных за период</div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>По станциям</h2></div>
+    {% if bar %}{{ bar }}{% else %}<div class="chart-empty">Нет данных за период</div>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Таблица по дням</h2></div>
+  <div class="table-wrap">
+    <table class="tbl compact">
+      <thead>
+        <tr><th>Дата</th><th class="num">Сессий</th><th class="num">Энергия, кВт·ч</th><th class="num">Прибыль</th></tr>
+      </thead>
+      <tbody>
+      {% for r in daily %}
+        <tr>
+          <td>{{ r.day|date }}</td>
+          <td class="num">{{ r.sessions }}</td>
+          <td class="num">{{ r.energy|num(2) }}</td>
+          <td class="num">{{ r.revenue|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Нет данных</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>Итого</th>
+          <th class="num">{{ total_sessions }}</th>
+          <th class="num">{{ total_energy|num(2) }}</th>
+          <th class="num">{{ total_revenue|money }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>По станциям</h2></div>
+  <div class="table-wrap">
+    <table class="tbl compact">
+      <thead>
+        <tr><th>Станция</th><th class="num">Сессий</th><th class="num">Энергия, кВт·ч</th><th class="num">Прибыль</th></tr>
+      </thead>
+      <tbody>
+      {% for r in by_station %}
+        <tr>
+          <td><a href="/{{ cabinet }}/stations/{{ r.id }}">{{ r.name }}</a></td>
+          <td class="num">{{ r.sessions }}</td>
+          <td class="num">{{ r.energy|num(2) }}</td>
+          <td class="num">{{ r.revenue|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">Нет данных</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Список зарядок</h2>
+    <span class="small muted">последние {{ sessions|length }}</span>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl compact">
+      <thead>
+        <tr><th>Начало</th><th>Станция</th><th>Коннектор</th><th>Клиент</th>
+            <th class="num">кВт·ч</th><th class="num">Стоимость</th><th>Оплата</th></tr>
+      </thead>
+      <tbody>
+      {% for s in sessions %}
+        <tr>
+          <td class="nowrap small">{{ s.start_time|dt }}</td>
+          <td>{{ s.station_name }}</td>
+          <td>№{{ s.connector_number }}</td>
+          <td class="small">{{ s.email }}</td>
+          <td class="num">{{ s.total_energy_kwh|num(2) }}</td>
+          <td class="num">{{ s.total_cost|money }}</td>
+          <td>{{ m.status_badge(s.payment_status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">Нет данных</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

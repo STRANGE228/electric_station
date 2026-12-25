@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Сессия #{{ session.id }}{% endblock %}
+{% block heading %}Сессия #{{ session.id }}{% endblock %}
+{% block subtitle %}{{ session.station_name }} · коннектор №{{ session.connector_number }} · {{ session.start_time|dt }}{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/{{ 'admin' if user.is_admin else 'partner' }}/sessions">К списку сессий</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4">
+  {{ m.kpi('Статус', session.status, 'оплата: ' ~ session.payment_status, 'ok' if session.status == 'COMPLETED' else 'info') }}
+  {{ m.kpi('Энергия', session.total_energy_kwh|num(2) ~ ' кВт·ч', 'старт: ' ~ (session.start_meter_kwh|num(1)) ~ ' · стоп: ' ~ (session.end_meter_kwh|num(1))) }}
+  {{ m.kpi('Стоимость', session.total_cost|money, 'цена кВт·ч: ' ~ (session.effective_price_per_kwh|money)) }}
+  {{ m.kpi('Длительность', session.duration_minutes|num(0) ~ ' мин', 'завершена: ' ~ (session.end_time|dt if session.end_time else '—')) }}
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Информация по сессии</h2></div>
+      <dl class="dl">
+        <dt>Локация</dt><dd>{{ session.station_name }} — {{ session.address or 'адрес не указан' }}</dd>
+        <dt>Коннектор</dt><dd>№{{ session.connector_number }} · {{ session.connector_type }}</dd>
+        <dt>Клиент</dt><dd>{{ session.user_name or '—' }} <span class="muted">({{ session.user_email }})</span></dd>
+        <dt>Тариф</dt><dd>{{ session.tariff_name or 'не указан' }}</dd>
+        <dt>Начало / окончание</dt><dd>{{ session.start_time|dt }} — {{ session.end_time|dt if session.end_time else 'идёт' }}</dd>
+        <dt>Показания счётчика</dt><dd>{{ session.start_meter_kwh|num(3) }} → {{ session.end_meter_kwh|num(3) }} кВт·ч</dd>
+        <dt>Статус оплаты</dt><dd>{{ m.status_badge(session.payment_status) }}</dd>
+        <dt>Причина остановки</dt><dd>{{ session.stop_reason or '—' }}</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Телеметрия сессии</h2></div>
+      {% if power_chart %}
+        <div class="small muted">Мощность, кВт</div>
+        {{ power_chart }}
+        <div class="small muted" style="margin-top:10px">Энергия, кВт·ч</div>
+        {{ energy_chart }}
+      {% else %}
+        <div class="chart-empty">Недостаточно показаний для графика</div>
+      {% endif %}
+      <div class="hr"></div>
+      <div class="table-wrap">
+        <table class="tbl compact">
+          <thead><tr><th>Время</th><th class="num">кВт·ч</th><th class="num">кВт</th><th class="num">В</th><th class="num">А</th><th class="num">°C</th></tr></thead>
+          <tbody>
+          {% for v in meters[:40] %}
+            <tr>
+              <td class="small nowrap">{{ v.ts|dt('%d.%m %H:%M:%S') }}</td>
+              <td class="num">{{ v.energy_kwh|num(3) }}</td>
+              <td class="num">{{ v.power_kw|num(2) }}</td>
+              <td class="num">{{ v.voltage|num(1) }}</td>
+              <td class="num">{{ v.current_a|num(1) }}</td>
+              <td class="num">{{ v.temperature|num(1) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">Показаний нет</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Движение по кошельку</h2></div>
+      <table class="tbl compact">
+        <thead><tr><th>Тип</th><th class="num">Сумма</th><th class="num">После</th><th>Дата</th></tr></thead>
+        <tbody>
+        {% for t in transactions %}
+          <tr>
+            <td><span class="tag">{{ t.type }}</span></td>
+            <td class="num {{ 'muted' if t.amount < 0 else '' }}">{{ t.amount|money }}</td>
+            <td class="num">{{ t.balance_after|money }}</td>
+            <td class="small muted nowrap">{{ t.created_at|dt }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">Списаний по сессии не было</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Служебное</h2></div>
+      <dl class="dl">
+        <dt>ID сессии</dt><dd>#{{ session.id }}</dd>
+        <dt>Партнёр</dt><dd>{{ session.partner_id or 'платформа' }}</dd>
+        <dt>Создана</dt><dd>{{ session.start_time|dt }}</dd>
+        <dt>Валюта</dt><dd>{{ session.currency }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

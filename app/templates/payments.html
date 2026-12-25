@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Платежи{% endblock %}
+{% block heading %}Платежи и счета{% endblock %}
+{% block subtitle %}Пополнения кошельков и счета по каждой попытке зарядки{% endblock %}
+
+{% block actions %}
+<a class="btn" href="/exports/payments.xlsx?{{ query_string }}">Выгрузить XLSX</a>
+{% endblock %}
+
+{% block content %}
+<form class="filters" method="get" action="/{{ cabinet }}/payments">
+  <label>С даты<input type="date" name="date_from" value="{{ filters.date_from or '' }}"></label>
+  <label>По дату<input type="date" name="date_to" value="{{ filters.date_to or '' }}"></label>
+  <label>Статус
+    <select name="status">
+      <option value="">Все</option>
+      {% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Способ оплаты
+    <select name="method">
+      <option value="">Все</option>
+      {% for pm in methods %}<option value="{{ pm }}" {% if filters.method == pm %}selected{% endif %}>{{ pm }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Валюта
+    <select name="currency">
+      <option value="">Все</option>
+      {% for c in currencies %}<option value="{{ c }}" {% if filters.currency == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Покупатель<input type="search" name="q" value="{{ filters.q or '' }}" placeholder="e-mail или ФИО"></label>
+  <button class="btn btn-primary" type="submit">Применить</button>
+  <a class="btn" href="/{{ cabinet }}/payments">Сбросить</a>
+</form>
+
+<div class="grid grid-3">
+  {{ m.kpi('Успешные платежи', totals.paid|money, totals.cnt ~ ' операций', 'ok') }}
+  {{ m.kpi('Счетов по сессиям', invoices|length, 'в выборке') }}
+  {{ m.kpi('Курс/валюта', 'RUB', 'расчёты в рублях') }}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Пополнения и платежи</h2></div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Дата</th><th>Покупатель</th><th>Способ</th><th>Статус</th><th>Внешний ID</th>
+            <th class="num">Сумма</th><th>Валюта</th></tr>
+      </thead>
+      <tbody>
+      {% for p in payments %}
+        <tr>
+          <td class="nowrap">{{ p.created_at|dt }}</td>
+          <td>{{ p.full_name or '—' }}<div class="small muted">{{ p.email }}</div></td>
+          <td>{{ p.method }}</td>
+          <td>{{ m.status_badge(p.status) }}</td>
+          <td class="mono small">{{ p.external_id or '—' }}</td>
+          <td class="num">{{ p.amount|money }}</td>
+          <td>{{ p.currency }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">Платежей по фильтрам нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Счета за сессии</h2>
+    <span class="small muted">каждая попытка зарядки — отдельный счёт</span>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl compact">
+      <thead>
+        <tr><th>Дата</th><th>Станция</th><th>Коннектор</th><th>Клиент</th><th>Статус сессии</th>
+            <th>Оплата</th><th class="num">Сумма</th></tr>
+      </thead>
+      <tbody>
+      {% for s in invoices %}
+        <tr>
+          <td class="nowrap">{{ s.start_time|dt }}</td>
+          <td><a href="/{{ cabinet }}/stations/{{ s.station_id }}">{{ s.station_name }}</a></td>
+          <td>№{{ s.connector_number }}</td>
+          <td>{{ s.full_name or s.email }}</td>
+          <td>{{ m.status_badge(s.status) }}</td>
+          <td>{{ m.status_badge(s.payment_status) }}</td>
+          <td class="num">{{ s.total_cost|money }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">Счетов нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

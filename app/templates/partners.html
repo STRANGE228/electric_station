@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Партнёры{% endblock %}
+{% block heading %}Партнёры{% endblock %}
+{% block subtitle %}{{ partners|length }} партнёров на платформе{% endblock %}
+
+{% block actions %}
+<a class="btn btn-primary" href="/admin/partners/new">+ Добавить партнёра</a>
+{% endblock %}
+
+{% block content %}
+<form class="filters" method="get" action="/admin/partners">
+  <label>Поиск<input type="search" name="q" value="{{ filters.q or '' }}" placeholder="название или e-mail"></label>
+  <label>Статус
+    <select name="status">
+      <option value="">Все</option>
+      {% for s in ['ACTIVE','INACTIVE','BLOCKED'] %}
+        <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn btn-primary" type="submit">Применить</button>
+</form>
+
+<div class="table-wrap">
+  <table class="tbl">
+    <thead>
+      <tr><th>Партнёр</th><th>Контакты</th><th>Статус</th><th class="num">Станции</th>
+          <th class="num">Сотрудники</th><th>Договор</th><th class="num">Выручка 30 дн.</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for p in partners %}
+      <tr>
+        <td><a href="/admin/partners/{{ p.id }}"><b>{{ p.full_name or p.email }}</b></a>
+          <div class="small muted">{{ p.email }}</div></td>
+        <td class="small">{{ p.phone or '—' }}</td>
+        <td>{{ m.status_badge(p.status) }}</td>
+        <td class="num">{{ p.stations_count }}</td>
+        <td class="num">{{ p.employees_count }}</td>
+        <td class="small">
+          {% if p.contract_number %}
+            {{ p.contract_number }} {{ m.status_badge(p.contract_status) }}
+          {% else %}<span class="muted">нет договора</span>{% endif %}
+        </td>
+        <td class="num">{{ p.revenue_30d|money }}</td>
+        <td class="right"><a class="btn btn-sm" href="/admin/partners/{{ p.id }}">Открыть</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">Партнёров нет</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
